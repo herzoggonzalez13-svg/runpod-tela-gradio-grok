@@ -1,0 +1,88 @@
+import gradio as gr
+import subprocess
+import time
+from pathlib import Path
+
+OUTPUT_DIR = Path("/workspace/outputs")
+OUTPUT_DIR.mkdir(exist_ok=True)
+MODELS_DIR = "/workspace/models"
+
+def generate(prompt, images, steps, seed, width, height, frames, cfg):
+    if not prompt.strip():
+        return None, "Escribe un prompt"
+
+    valid_images = [img for img in (images or []) if img is not None][:6]
+
+    if len(valid_images) == 0:
+        return None, "Sube al menos 1 imagen de referencia (máximo 6)"
+
+    timestamp = int(time.time())
+    output_file = OUTPUT_DIR / f"ref2va_{timestamp}.mp4"
+
+    cmd = [
+        "tela", "render",
+        "--checkpoint", "minimax-h3-ref2va-int4.safetensors",
+        "--quant", "dit=w4a8",
+        "--prompt", prompt,
+        "--size", f"{width}x{height}",
+        "--frames", str(int(frames)),
+        "--steps", str(int(steps)),
+        "--cfg", str(cfg),
+        "--models", MODELS_DIR,
+        "-o", str(output_file)
+    ]
+
+    if seed is not None and seed >= 0:
+        cmd.extend(["--seed", str(int(seed))])
+
+    for img in valid_images:
+        cmd.extend(["--ref", img])
+
+    try:
+        result = subprocess.run(cmd, capture_output=True, text=True, timeout=900)
+
+        if result.returncode == 0 and output_file.exists():
+            return str(output_file), f"✓ Generado con {len(valid_images)} referencias\n\n{result.stdout[-1800:]}"
+        else:
+            error_msg = (result.stderr or "") + "\n" + (result.stdout or "")
+            return None, f"Error:\n{error_msg[-2500:]}"
+
+    except subprocess.TimeoutExpired:
+        return None, "Timeout: la generación tardó demasiado (>15 min)"
+    except Exception as e:
+        return None, f"Excepción: {str(e)}"
+
+
+with gr.Blocks(title="MiniMax-H3 Ref2VA | tela") as demo:
+    gr.Markdown("""
+    # MiniMax-H3 — Solo Referencia (Ref2VA)
+    **Máximo 6 imágenes** de referencia.
+    """)
+
+    with gr.Row():
+        with gr.Column(scale=1):
+            prompt = gr.Textbox(label="Prompt", lines=6, placeholder="Describe la escena usando las referencias...")
+            images = gr.File(label="Imágenes de referencia (máx. 6)", file_count="multiple", file_types=["image"], type="filepath")
+
+            with gr.Row():
+                steps = gr.Slider(8, 28, value=16, step=1, label="Steps")
+                cfg = gr.Slider(1.0, 3.5, value=1.5, step=0.1, label="CFG")
+
+            with gr.Row():
+                seed = gr.Number(value=-1, label="Seed (-1 = random)", precision=0)
+                frames = gr.Slider(25, 81, value=49, step=8, label="Frames")
+
+            with gr.Row():
+                width = gr.Slider(512, 1024, value=768, step=64, label="Ancho")
+                height = gr.Slider(512, 1024, value=432, step=64, label="Alto")
+
+            btn = gr.Button("Generar con Referencias", variant="primary", size="lg")
+
+        with gr.Column(scale=1):
+            video = gr.Video(label="Resultado", height=420)
+            log = gr.Textbox(label="Log", lines=14, interactive=False)
+
+    btn.click(fn=generate, inputs=[prompt, images, steps, seed, width, height, frames, cfg], outputs=[video, log])
+
+if __name__ == "__main__":
+    demo.launch(server_name="0.0.0.0", server_port=7860, share=False)
