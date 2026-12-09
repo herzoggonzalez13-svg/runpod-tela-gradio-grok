@@ -14,7 +14,6 @@ echo "========================================"
 # Text Encoder
 if [ ! -f "$MODELS_DIR/text_encoders/qwen3vl_32b_minimax_h3_int4.safetensors" ]; then
     echo ">>> Descargando Text Encoder..."
-    # CAMBIO AQUÍ: hf download en vez de huggingface-cli
     hf download sfumato-ai/MiniMax-H3-INT4 \
         text_encoders/qwen3vl_32b_minimax_h3_int4.safetensors \
         --local-dir "$MODELS_DIR"
