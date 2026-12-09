@@ -43,5 +43,11 @@ EXPOSE 7860 8765
 
 VOLUME ["/workspace/models", "/workspace/outputs"]
 
+# Instalar 'uv' para poder lanzar CopyParty fácilmente
+RUN curl -LsSf https://astral.sh/uv/install.sh | sh
+ENV PATH="/root/.local/bin:$PATH"
+# (Opcional) Puedes exponer el puerto 8080 si quieres ser explícito
+EXPOSE 8080
+
 # CAMBIO AQUÍ: Usar bash explícitamente para evitar errores de ejecución
 CMD ["bash", "/workspace/start.sh"]
