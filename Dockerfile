@@ -31,25 +31,27 @@ RUN pip install --no-cache-dir \
     httpx \
     pillow
 
-WORKDIR /workspace
+# 🔥 CREAMOS /app PARA EL CÓDIGO Y PROTEGERLO DEL VOLUMEN
+WORKDIR /app
 
-COPY download_models.sh /workspace/download_models.sh
-COPY start.sh /workspace/start.sh
-COPY app.py /workspace/app.py
+COPY download_models.sh /app/download_models.sh
+COPY start.sh /app/start.sh
+COPY app.py /app/app.py
 
-RUN sed -i 's/\r$//' /workspace/start.sh /workspace/download_models.sh
+# Limpiamos los saltos de línea de Windows usando sed
+RUN sed -i 's/\r$//' /app/start.sh /app/download_models.sh
 
-RUN chmod +x /workspace/download_models.sh /workspace/start.sh
+# Damos permisos de ejecución
+RUN chmod +x /app/download_models.sh /app/start.sh
 
-EXPOSE 7860 8765
+EXPOSE 7860 8765 8080
 
+# El volumen solo afecta a /workspace, no a /app
 VOLUME ["/workspace/models", "/workspace/outputs"]
 
-# Instalar 'uv' para poder lanzar CopyParty fácilmente
+# Instalar 'uv' para CopyParty (opcional)
 RUN curl -LsSf https://astral.sh/uv/install.sh | sh
 ENV PATH="/root/.local/bin:$PATH"
-# (Opcional) Puedes exponer el puerto 8080 si quieres ser explícito
-EXPOSE 8080
 
-# CAMBIO AQUÍ: Usar bash explícitamente para evitar errores de ejecución
-CMD ["/bin/bash", "/workspace/start.sh"]
+# Ejecutamos el script desde la ruta segura /app
+CMD ["/bin/bash", "/app/start.sh"]
