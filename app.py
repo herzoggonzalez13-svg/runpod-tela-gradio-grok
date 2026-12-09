@@ -12,13 +12,13 @@ LORAS_DIR.mkdir(exist_ok=True, parents=True)
 
 def get_loras():
     """Busca archivos .safetensors en la carpeta de LoRAs"""
-    loras = ["None"]
+    loras = []
     if LORAS_DIR.exists():
         for f in LORAS_DIR.glob("*.safetensors"):
             loras.append(f.name)
-    return loras
+    return sorted(loras)
 
-def generate(prompt, images, steps, seed, width, height, frames, cfg, lora_name, lora_strength):
+def generate(prompt, images, steps, seed, width, height, frames, cfg, selected_loras, lora_strength):
     if not prompt.strip():
         return None, "Escribe un prompt"
 
@@ -46,20 +46,20 @@ def generate(prompt, images, steps, seed, width, height, frames, cfg, lora_name,
     if seed is not None and seed >= 0:
         cmd.extend(["--seed", str(int(seed))])
 
-    # Lógica para agregar el LoRA si se seleccionó uno
-    if lora_name and lora_name != "None":
-        # Usamos el modo 'branch' que es el recomendado para estos LoRAs
-        lora_arg = f"{lora_name}:{lora_strength}:branch"
-        cmd.extend(["--lora", lora_arg])
+    # Lógica para agregar MÚLTIPLES LoRAs si se seleccionaron
+    if selected_loras:
+        for lora in selected_loras:
+            lora_arg = f"{lora}:{lora_strength}:branch"
+            cmd.extend(["--lora", lora_arg])
 
     for img in valid_images:
         cmd.extend(["--ref", img])
 
     try:
-        result = subprocess.run(cmd, capture_output=True, text=True, timeout=1800) # Subimos a 30 min
+        result = subprocess.run(cmd, capture_output=True, text=True, timeout=1800)
 
         if result.returncode == 0 and output_file.exists():
-            return str(output_file), f"✓ Generado con {len(valid_images)} referencias\n\n{result.stdout[-1800:]}"
+            return str(output_file), f"✓ Generado con {len(valid_images)} referencias y {len(selected_loras)} LoRAs\n\n{result.stdout[-1800:]}"
         else:
             error_msg = (result.stderr or "") + "\n" + (result.stdout or "")
             return None, f"Error:\n{error_msg[-2500:]}"
@@ -87,17 +87,18 @@ with gr.Blocks(title="MiniMax-H3 Ref2VA | tela") as demo:
 
             with gr.Row():
                 seed = gr.Number(value=-1, label="Seed (-1 = random)", precision=0)
-                frames = gr.Slider(25, 240, value=49, step=8, label="Frames") # Subido a 240
+                frames = gr.Slider(25, 121, value=49, step=8, label="Frames")
 
             with gr.Row():
                 width = gr.Slider(512, 1024, value=768, step=64, label="Ancho")
                 height = gr.Slider(512, 1024, value=432, step=64, label="Alto")
 
-            # --- NUEVA SECCIÓN DE LORAS ---
-            gr.Markdown("### Opciones Avanzadas (LoRA)")
+            # --- SECCIÓN DE LORAS ACTUALIZADA ---
+            gr.Markdown("### Opciones Avanzadas (LoRAs Múltiples)")
             with gr.Row():
-                lora_name = gr.Dropdown(choices=get_loras(), value="None", label="Seleccionar LoRA")
-                lora_strength = gr.Slider(0.1, 1.5, value=1.0, step=0.1, label="Fuerza del LoRA")
+                lora_names = gr.CheckboxGroup(choices=get_loras(), label="Seleccionar LoRAs (puedes marcar varios)")
+            with gr.Row():
+                lora_strength = gr.Slider(0.1, 1.5, value=1.0, step=0.1, label="Fuerza Global de los LoRAs")
 
             btn = gr.Button("Generar con Referencias", variant="primary", size="lg")
 
@@ -105,7 +106,7 @@ with gr.Blocks(title="MiniMax-H3 Ref2VA | tela") as demo:
             video = gr.Video(label="Resultado", height=420)
             log = gr.Textbox(label="Log", lines=14, interactive=False)
 
-    btn.click(fn=generate, inputs=[prompt, images, steps, seed, width, height, frames, cfg, lora_name, lora_strength], outputs=[video, log])
+    btn.click(fn=generate, inputs=[prompt, images, steps, seed, width, height, frames, cfg, lora_names, lora_strength], outputs=[video, log])
 
 if __name__ == "__main__":
     demo.launch(server_name="0.0.0.0", server_port=7860, share=False, allowed_paths=["/workspace/outputs"])
