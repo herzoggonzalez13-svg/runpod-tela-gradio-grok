@@ -43,4 +43,5 @@ EXPOSE 7860 8765
 
 VOLUME ["/workspace/models", "/workspace/outputs"]
 
-CMD ["/workspace/start.sh"]
+# CAMBIO AQUÍ: Usar bash explícitamente para evitar errores de ejecución
+CMD ["bash", "/workspace/start.sh"]
