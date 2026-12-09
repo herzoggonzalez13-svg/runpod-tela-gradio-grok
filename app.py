@@ -70,7 +70,7 @@ with gr.Blocks(title="MiniMax-H3 Ref2VA | tela") as demo:
 
             with gr.Row():
                 seed = gr.Number(value=-1, label="Seed (-1 = random)", precision=0)
-                frames = gr.Slider(25, 81, value=49, step=8, label="Frames")
+                frames = gr.Slider(25, 240, value=49, step=8, label="Frames")
 
             with gr.Row():
                 width = gr.Slider(512, 1024, value=768, step=64, label="Ancho")
