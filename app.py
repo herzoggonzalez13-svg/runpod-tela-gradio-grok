@@ -85,4 +85,4 @@ with gr.Blocks(title="MiniMax-H3 Ref2VA | tela") as demo:
     btn.click(fn=generate, inputs=[prompt, images, steps, seed, width, height, frames, cfg], outputs=[video, log])
 
 if __name__ == "__main__":
-    demo.launch(server_name="0.0.0.0", server_port=7860, share=False)
+    demo.launch(server_name="0.0.0.0", server_port=7860, share=False, allowed_paths=["/workspace/outputs"])
