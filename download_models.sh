@@ -75,6 +75,14 @@ if [ ! -f "$LORAS_DIR/h3-realism-people-t2v-i2v-r2v.safetensors" ]; then
     echo ">>> Descargando h3-realism-people-t2v-i2v-r2v de Huggings..."
     wget -q --show-progress -O "$LORAS_DIR/h3-realism-people-t2v-i2v-r2v.safetensors" "https://huggingface.co/fal/MiniMax-H3-Realism-People-LoRA/resolve/main/h3-realism-people-t2v-i2v-r2v.safetensors"
 fi
+
+# LoRA 6: AnyFlow 2.0 (H3 Ref2VA, 4 pasos) — versión safetensors de Sfumato
+if [ ! -f "$LORAS_DIR/anyflow2_h3_ref2va_33b_4step_bf16.safetensors" ]; then
+    echo ">>> Descargando AnyFlow 2.0 LoRA (safetensors)..."
+    wget -q --show-progress -O "$LORAS_DIR/anyflow2_h3_ref2va_33b_4step_bf16.safetensors" \
+        "https://huggingface.co/sfumato-ai/AnyFlow2-H3-safetensors/resolve/main/anyflow2_h3_ref2va_33b_4step_bf16.safetensors"
+fi
+
 echo ""
 echo "✓ Modelos y LoRAs listos"
 tela doctor || true
