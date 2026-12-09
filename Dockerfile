@@ -37,6 +37,8 @@ COPY download_models.sh /workspace/download_models.sh
 COPY start.sh /workspace/start.sh
 COPY app.py /workspace/app.py
 
+RUN dos2unix /workspace/start.sh /workspace/download_models.sh
+
 RUN chmod +x /workspace/download_models.sh /workspace/start.sh
 
 EXPOSE 7860 8765
@@ -50,4 +52,4 @@ ENV PATH="/root/.local/bin:$PATH"
 EXPOSE 8080
 
 # CAMBIO AQUÍ: Usar bash explícitamente para evitar errores de ejecución
-CMD ["bash", "/workspace/start.sh"]
+CMD ["/bin/bash", "/workspace/start.sh"]
