@@ -40,6 +40,30 @@ if [ ! -f "$MODELS_DIR/diffusion_models/minimax-h3-ref2va-int4.safetensors" ]; t
     rm -rf /tmp/h3-ref2va
 fi
 
+echo "========================================"
+echo " Descargando LoRAs Adicionales"
+echo "========================================"
+
+LORAS_DIR="$MODELS_DIR/loras"
+
+# LoRA 1 (Civitai)
+if [ ! -f "$LORAS_DIR/civitai_lora_1.safetensors" ]; then
+    echo ">>> Descargando LoRA 1 de Civitai..."
+    wget -q --show-progress -O "$LORAS_DIR/civitai_lora_1.safetensors" "https://civitai.red/api/download/models/3453951?token=$CIVITAI_TOKEN"
+fi
+
+# LoRA 2 (Hugging Face)
+if [ ! -f "$LORAS_DIR/HMNSFW-AIO-V2.5.safetensors" ]; then
+    echo ">>> Descargando LoRA 2 de Hugging Face..."
+    wget -q --show-progress -O "$LORAS_DIR/HMNSFW-AIO-V2.5.safetensors" "https://huggingface.co/Hearmeman/minimax-h3-loras/resolve/main/HMNSFW-AIO-V2.5.safetensors"
+fi
+
+# LoRA 3 (Civitai)
+if [ ! -f "$LORAS_DIR/civitai_lora_3.safetensors" ]; then
+    echo ">>> Descargando LoRA 3 de Civitai..."
+    wget -q --show-progress -O "$LORAS_DIR/civitai_lora_3.safetensors" "https://civitai.red/api/download/models/3499342?token=$CIVITAI_TOKEN"
+fi
+
 echo ""
-echo "✓ Modelos Ref2VA listos (~30 GB)"
+echo "✓ Modelos y LoRAs listos"
 tela doctor || true
