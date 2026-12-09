@@ -37,7 +37,7 @@ COPY download_models.sh /workspace/download_models.sh
 COPY start.sh /workspace/start.sh
 COPY app.py /workspace/app.py
 
-RUN dos2unix /workspace/start.sh /workspace/download_models.sh
+RUN sed -i 's/\r$//' /workspace/start.sh /workspace/download_models.sh
 
 RUN chmod +x /workspace/download_models.sh /workspace/start.sh
 
