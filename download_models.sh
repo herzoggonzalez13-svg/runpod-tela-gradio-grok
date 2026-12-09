@@ -64,6 +64,17 @@ if [ ! -f "$LORAS_DIR/civitai_lora_3.safetensors" ]; then
     wget -q --show-progress -O "$LORAS_DIR/civitai_lora_3.safetensors" "https://civitai.red/api/download/models/3499342?token=$CIVITAI_TOKEN"
 fi
 
+# LoRA 4 (Huggings)
+if [ ! -f "$LORAS_DIR/pika_h3_flex_ref2va_v1_bf16.safetensors" ]; then
+    echo ">>> Descargando pika_h3_flex_ref2va_v1_bf16..."
+    wget -q --show-progress -O "$LORAS_DIR/pika_h3_flex_ref2va_v1_bf16.safetensors" "https://huggingface.co/Comfy-Org/MiniMax-H3/resolve/main/loras/pika_h3_flex_ref2va_v1_bf16.safetensors"
+fi
+
+# LoRA 5 (Huggings)
+if [ ! -f "$LORAS_DIR/h3-realism-people-t2v-i2v-r2v.safetensors" ]; then
+    echo ">>> Descargando h3-realism-people-t2v-i2v-r2v de Huggings..."
+    wget -q --show-progress -O "$LORAS_DIR/h3-realism-people-t2v-i2v-r2v.safetensors" "https://huggingface.co/fal/MiniMax-H3-Realism-People-LoRA/resolve/main/h3-realism-people-t2v-i2v-r2v.safetensors"
+fi
 echo ""
 echo "✓ Modelos y LoRAs listos"
 tela doctor || true
