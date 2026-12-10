@@ -39,6 +39,7 @@ def generate(prompt, images, steps, seed, width, height, frames, cfg, selected_l
         "tela", "render",
         "--checkpoint", "minimax-h3-ref2va-int4.safetensors",
         "--quant", "dit=w4a8",
+        "--quant", "vae-video-dec=int8",
         "--prompt", prompt,
         "--size", f"{width}x{height}",
         "--frames", str(int(frames)),
