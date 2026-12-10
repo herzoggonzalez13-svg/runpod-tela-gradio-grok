@@ -21,7 +21,7 @@ def get_loras():
     return sorted(loras)
 
 
-def generate(prompt, images, steps, seed, width, height, frames, cfg, selected_loras, lora_strength):
+def generate(prompt, images, steps, seed, width, height, frames, cfg, selected_loras, lora_strength, progress=gr.Progress()):
     if not prompt.strip():
         yield None, "Escribe un prompt"
         return
@@ -59,53 +59,49 @@ def generate(prompt, images, steps, seed, width, height, frames, cfg, selected_l
     for img in valid_images:
         cmd.extend(["--ref", img])
 
+    progress(0, desc="Iniciando render...")
     yield None, "0% — Iniciando render..."
 
     try:
+        # Forzamos a que el proceso no use buffer para leer en tiempo real
         proc = subprocess.Popen(
             cmd,
             stdout=subprocess.PIPE,
             stderr=subprocess.STDOUT,
             text=True,
             bufsize=1,
+            universal_newlines=True
         )
     except Exception as e:
         yield None, f"Excepción al lanzar tela: {e}"
         return
 
     log_lines = []
-    last_pct = -1
-    last_emit = time.time()
-
-    for line in iter(proc.stdout.readline, ""):
+    
+    # Leemos la salida en tiempo real
+    for line in proc.stdout:
         log_lines.append(line)
-
-        m = re.search(r"(?:step\s*)?(\d+)\s*/\s*(\d+)", line, re.IGNORECASE)
+        
+        # Buscamos patrones de progreso (ej. 5/16, 50%)
+        m = re.search(r"(\d+)\s*/\s*(\d+)", line)
         if m:
             done, total = int(m.group(1)), int(m.group(2))
-            if total > 0 and 0 <= done <= total:
-                pct = int(done / total * 100)
-                if pct >= last_pct + 10 or pct == 100:
-                    last_pct = pct
-                    last_emit = time.time()
-                    short = line.strip()[-70:]
-                    yield None, f"{pct}% — {short}"
-                    continue
-
-        if time.time() - last_emit >= 5:
-            last_emit = time.time()
-            short = line.strip()[-70:]
-            yield None, f"{max(last_pct, 0)}% — {short}"
+            if total > 0:
+                pct = int((done / total) * 100)
+                progress(done / total, desc=f"Generando: {pct}%")
+                yield None, f"{pct}% — {line.strip()[-80:]}"
+        else:
+            # Si hay texto sin ser un porcentaje, lo mostramos también
+            if line.strip():
+                yield None, f"{line.strip()[-80:]}"
 
     proc.stdout.close()
     proc.wait()
     log_out = "".join(log_lines)
 
     if proc.returncode == 0 and output_file.exists():
-        yield str(output_file), (
-            f"100% ✅ Generado con {len(valid_images)} refs y {len(selected_loras)} LoRAs\n\n"
-            f"{log_out[-1800:]}"
-        )
+        progress(1.0, desc="¡Listo!")
+        yield str(output_file), f"100% ✅ Generado con {len(valid_images)} refs y {len(selected_loras)} LoRAs\n\n{log_out[-1800:]}"
     else:
         yield None, f"Error (código {proc.returncode}):\n{log_out[-2500:]}"
 
@@ -145,10 +141,12 @@ with gr.Blocks(title="MiniMax-H3 Ref2VA | tela") as demo:
             video = gr.Video(label="Resultado", height=420)
             log = gr.Textbox(label="Log", lines=14, interactive=False)
 
+    # AÑADIDO: show_progress="full" para que Gradio maneje la barra correctamente
     btn.click(
         fn=generate,
         inputs=[prompt, images, steps, seed, width, height, frames, cfg, lora_names, lora_strength],
         outputs=[video, log],
+        show_progress="full"
     )
 
 if __name__ == "__main__":
