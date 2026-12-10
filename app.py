@@ -1,8 +1,9 @@
 import gradio as gr
 import subprocess
 import time
-import os
 import re
+import os
+import threading
 from pathlib import Path
 
 OUTPUT_DIR = Path("/workspace/outputs")
@@ -10,7 +11,6 @@ OUTPUT_DIR.mkdir(exist_ok=True)
 MODELS_DIR = "/workspace/models"
 LORAS_DIR = Path(MODELS_DIR) / "loras"
 LORAS_DIR.mkdir(exist_ok=True, parents=True)
-
 
 def get_loras():
     """Busca archivos .safetensors en la carpeta de LoRAs"""
@@ -20,14 +20,12 @@ def get_loras():
             loras.append(f.name)
     return sorted(loras)
 
-
 def generate(prompt, images, steps, seed, width, height, frames, cfg, selected_loras, lora_strength, progress=gr.Progress()):
     if not prompt.strip():
         yield None, "Escribe un prompt"
         return
 
     valid_images = [img for img in (images or []) if img is not None][:6]
-
     if len(valid_images) == 0:
         yield None, "Sube al menos 1 imagen de referencia (máximo 6)"
         return
@@ -39,7 +37,7 @@ def generate(prompt, images, steps, seed, width, height, frames, cfg, selected_l
         "tela", "render",
         "--checkpoint", "minimax-h3-ref2va-int4.safetensors",
         "--quant", "dit=w4a8",
-        "--quant", "vae-video-dec=int8",
+        "--quant", "vae-video-dec=int8",  # Clave para evitar el video borroso
         "--prompt", prompt,
         "--size", f"{width}x{height}",
         "--frames", str(int(frames)),
@@ -60,51 +58,77 @@ def generate(prompt, images, steps, seed, width, height, frames, cfg, selected_l
     for img in valid_images:
         cmd.extend(["--ref", img])
 
-    progress(0, desc="Iniciando render...")
-    yield None, "0% — Iniciando render..."
+    # Forzamos a tela a no usar barras dinámicas para que Python pueda leer los pasos
+    env = os.environ.copy()
+    env["TELA_NO_PROGRESS"] = "1"
+
+    progress(0.01, desc="Iniciando motor...")
+    yield None, "⏳ 0s — Iniciando motor tela..."
 
     try:
-        # Forzamos a que el proceso no use buffer para leer en tiempo real
         proc = subprocess.Popen(
             cmd,
             stdout=subprocess.PIPE,
             stderr=subprocess.STDOUT,
             text=True,
             bufsize=1,
-            universal_newlines=True
+            universal_newlines=True,
+            env=env
         )
     except Exception as e:
-        yield None, f"Excepción al lanzar tela: {e}"
+        yield None, f"Error al lanzar tela: {e}"
         return
 
-    log_lines = []
-    
-    # Leemos la salida en tiempo real
-    for line in proc.stdout:
-        log_lines.append(line)
-        
-        # Buscamos patrones de progreso (ej. 5/16, 50%)
-        m = re.search(r"(\d+)\s*/\s*(\d+)", line)
-        if m:
-            done, total = int(m.group(1)), int(m.group(2))
-            if total > 0:
-                pct = int((done / total) * 100)
-                progress(done / total, desc=f"Generando: {pct}%")
-                yield None, f"{pct}% — {line.strip()[-80:]}"
-        else:
-            # Si hay texto sin ser un porcentaje, lo mostramos también
-            if line.strip():
-                yield None, f"{line.strip()[-80:]}"
+    start_time = time.time()
+    last_line = ["Esperando instrucciones de tela..."]
+    step_info = ["Calculando..."]
 
+    # Hilo de lectura en segundo plano para no congelar el reloj
+    def read_output():
+        for line in iter(proc.stdout.readline, ""):
+            if line.strip():
+                clean_line = line.strip()
+                last_line[0] = clean_line[-80:] # Guardamos los últimos 80 caracteres
+                
+                # Buscamos patrones de pasos (ej: "5/16", "Step 5", "50%")
+                m = re.search(r"(\d+)\s*/\s*(\d+)", clean_line)
+                pct_m = re.search(r"(\d+)%", clean_line)
+                
+                if m:
+                    step_info[0] = f"Paso {m.group(1)} de {m.group(2)}"
+                elif pct_m:
+                    step_info[0] = f"Progreso: {pct_m.group(1)}%"
+
+    thread = threading.Thread(target=read_output)
+    thread.daemon = True
+    thread.start()
+
+    # Reloj animado para evitar la ansiedad del congelamiento
+    dots = ["", ".", "..", "..."]
+    dot_index = 0
+
+    while proc.poll() is None:
+        elapsed = int(time.time() - start_time)
+        anim = dots[dot_index % 4]
+        dot_index += 1
+        
+        status_text = (
+            f"⏳ Generando{anim} ({elapsed}s)\n\n"
+            f"Último log:\n{last_line[0]}\n\n"
+            f"Progreso:\n{step_info[0]}"
+        )
+        yield None, status_text
+        time.sleep(2) # Actualizamos cada 2 segundos
+
+    thread.join(timeout=1)
     proc.stdout.close()
-    proc.wait()
-    log_out = "".join(log_lines)
+    log_out = "\n".join([last_line[0]]) # Log final simplificado
 
     if proc.returncode == 0 and output_file.exists():
         progress(1.0, desc="¡Listo!")
-        yield str(output_file), f"100% ✅ Generado con {len(valid_images)} refs y {len(selected_loras)} LoRAs\n\n{log_out[-1800:]}"
+        yield str(output_file), f"✅ 100% — ¡Video generado con éxito en {int(time.time() - start_time)} segundos!\n\nÚltimo log:\n{log_out}"
     else:
-        yield None, f"Error (código {proc.returncode}):\n{log_out[-2500:]}"
+        yield None, f"❌ Error (código {proc.returncode}). Revisa la terminal del Pod."
 
 
 with gr.Blocks(title="MiniMax-H3 Ref2VA | tela") as demo:
@@ -140,9 +164,8 @@ with gr.Blocks(title="MiniMax-H3 Ref2VA | tela") as demo:
 
         with gr.Column(scale=1):
             video = gr.Video(label="Resultado", height=420)
-            log = gr.Textbox(label="Log", lines=14, interactive=False)
+            log = gr.Textbox(label="Estado / Progreso", lines=14, interactive=False)
 
-    # AÑADIDO: show_progress="full" para que Gradio maneje la barra correctamente
     btn.click(
         fn=generate,
         inputs=[prompt, images, steps, seed, width, height, frames, cfg, lora_names, lora_strength],
