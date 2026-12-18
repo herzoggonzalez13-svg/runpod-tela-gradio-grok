@@ -35,9 +35,10 @@ def generate(prompt, images, steps, seed, width, height, frames, cfg, selected_l
 
     cmd = [
         "tela", "render",
-        "--checkpoint", "minimax-h3-ref2va-int4.safetensors",
-        "--quant", "dit=w4a8",
-        "--quant", "vae-video-dec=int8",  # Clave para evitar el video borroso
+        "--checkpoint", "minimax_h3_ref2va_pruned_int8_convrot.safetensors",
+        "--quant", "dit=int8",
+        "--quant", "text=w4a8",  # Conserva Qwen INT4 para reducir descarga y memoria
+        "--quant", "vae-video-dec=int8",
         "--prompt", prompt,
         "--size", f"{width}x{height}",
         "--frames", str(int(frames)),
@@ -52,7 +53,7 @@ def generate(prompt, images, steps, seed, width, height, frames, cfg, selected_l
 
     if selected_loras:
         for lora in selected_loras:
-            lora_arg = f"{lora}:{lora_strength}:branch"
+            lora_arg = f"{lora}:{lora_strength}:fold"
             cmd.extend(["--lora", lora_arg])
 
     for img in valid_images:
